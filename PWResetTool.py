@@ -12,16 +12,21 @@ import string
 import configparser
 import base64
 import json
-import logging
-import datetime
 from pathlib import Path
+
+try:
+    from ttkthemes import ThemedTk
+    THEMES_AVAILABLE = True
+except ImportError:
+    THEMES_AVAILABLE = False
 
 class PasswordResetTool:
     def __init__(self, root):
         self.root = root
         self.root.title("AD Password Reset Tool")
-        self.root.geometry("900x700")
-        self.root.resizable(False, False)
+        self.root.geometry("1000x750")
+        self.root.resizable(True, True)
+        self.root.configure(bg="#2D1B69")  # Dark purple background for root window
         
         # Set the icon if available
         if getattr(sys, 'frozen', False):
@@ -36,38 +41,110 @@ class PasswordResetTool:
         # Load configuration
         self.config = self.load_config()
         
-        # Set up logging
-        log_path = Path.home() / "pwresettool.log"
-        logging.basicConfig(
-            filename=log_path,
-            level=logging.INFO,
-            format='%(asctime)s - %(levelname)s - %(message)s'
-        )
+        # Create a style with modern theming
+        style = ttk.Style()
         
-        # Create the main frame
-        main_frame = ttk.Frame(root, padding="20")
+        # Configure the dark purple frame style
+        style.configure("DarkPurple.TFrame", background="#2D1B69")
+        
+        # Create the main frame with dark purple theme
+        main_frame = ttk.Frame(root, padding="20", style="DarkPurple.TFrame")
         main_frame.pack(fill=tk.BOTH, expand=True)
         
-        # Create a style
-        style = ttk.Style()
-        style.configure("TButton", font=("Arial", 10))
-        style.configure("TLabel", font=("Arial", 10))
-        style.configure("TEntry", font=("Arial", 10))
+        # Configure modern styling
+        style.configure("TButton", 
+                       font=("Segoe UI", 10, "bold"), 
+                       padding=8,
+                       relief="raised",
+                       background="#C084FC")
+        style.configure("TLabel", 
+                       font=("Segoe UI", 10),
+                       foreground="white",
+                       background="#2D1B69")
+        # Configure Entry field styling for dark theme
+        style.configure("TEntry", 
+                       font=("Segoe UI", 10),
+                       padding=5,
+                       fieldbackground="#1a103d",
+                       borderwidth=1,
+                       relief="solid",
+                       foreground="black")
+        style.map("TEntry",
+                 fieldbackground=[("focus", "#4C1D95")],
+                 bordercolor=[("focus", "#A855F7")])
+        
+        # Configure Checkbutton styling for dark theme
+        style.configure("TCheckbutton", 
+                       font=("Segoe UI", 10),
+                       foreground="black")
+        style.map("TCheckbutton",
+                 background=[("active", "#4C1D95")])
+        style.configure("TLabelFrame", 
+                       font=("Segoe UI", 11, "bold"),
+                       padding=10)
+        style.configure("Treeview", 
+                       font=("Segoe UI", 9),
+                       rowheight=25,
+                       background="#1a103d",
+                       fieldbackground="#1a103d",
+                       foreground="white")
+        style.configure("Treeview.Heading", 
+                       font=("Segoe UI", 10, "bold"),
+                       padding=5,
+                       background="#4C1D95",
+                       foreground="white")
+        style.map("Treeview",
+                 background=[("selected", "#A855F7")],
+                 foreground=[("selected", "white")])
+        
+        # Configure Scrollbar styling
+        style.configure("TScrollbar", 
+                       background="#4C1D95",
+                       troughcolor="#1a103d",
+                       borderwidth=0)
+        style.map("TScrollbar",
+                 background=[("active", "#A855F7")])
+        
+        # Configure colors for dark purple theme with bright buttons
+        style.map("TButton",
+                 background=[("active", "#A855F7"), ("pressed", "#8B5CF6"), ("!active", "#C084FC")],
+                 foreground=[("active", "black"), ("pressed", "black"), ("!active", "black")],
+                 relief=[("pressed", "sunken"), ("!pressed", "raised")])
+        
+        # Configure LabelFrame styling with dark purple theme
+        style.configure("Card.TLabelframe", 
+                       background="#2D1B69",
+                       borderwidth=1,
+                       relief="solid")
+        style.configure("Card.TLabelframe.Label", 
+                       background="#2D1B69",
+                       foreground="white",
+                       font=("Segoe UI", 11, "bold"))
         
         # Create the widgets
-        ttk.Label(main_frame, text="AD Password Reset Tool", font=("Arial", 14, "bold")).pack(pady=10)
+        title_label = ttk.Label(main_frame, text="AD Password Reset Tool", 
+                               font=("Segoe UI", 16, "bold"),
+                               foreground="white",
+                               background="#2D1B69")
+        title_label.pack(pady=(0, 20))
         
         # Search frame
-        search_frame = ttk.Frame(main_frame)
-        search_frame.pack(fill=tk.X, pady=10)
+        search_frame = ttk.LabelFrame(main_frame, text="User Search", padding=10, style="Card.TLabelframe")
+        search_frame.pack(fill=tk.X, pady=(0, 15))
         
-        ttk.Label(search_frame, text="Search User:").grid(row=0, column=0, padx=5, pady=5, sticky="w")
-        self.search_entry = ttk.Entry(search_frame, width=30)
-        self.search_entry.grid(row=0, column=1, padx=5, pady=5)
-        ttk.Button(search_frame, text="Search", command=self.search_user).grid(row=0, column=2, padx=5, pady=5)
+        ttk.Label(search_frame, text="Search User:", 
+                  foreground="white", 
+                  background="#2D1B69").grid(row=0, column=0, padx=(0, 10), pady=5, sticky="w")
+        self.search_entry = ttk.Entry(search_frame, width=40)
+        self.search_entry.grid(row=0, column=1, padx=(0, 10), pady=5)
+        self.search_entry.bind('<Return>', lambda e: self.search_user())  # Enter key triggers search
+        ttk.Button(search_frame, text="🔍 Search", command=self.search_user).grid(row=0, column=2, padx=(0, 10), pady=5)
+        
+        # Configure grid weights for proper expansion
+        search_frame.grid_columnconfigure(1, weight=1)
         
         # Results frame
-        results_frame = ttk.LabelFrame(main_frame, text="Results")
+        results_frame = ttk.LabelFrame(main_frame, text="Results", style="Card.TLabelframe")
         results_frame.pack(fill=tk.BOTH, expand=True, pady=10)
         
         # Create Treeview for user search results
@@ -86,37 +163,60 @@ class PasswordResetTool:
         
         # Buttons frame
         buttons_frame = ttk.Frame(main_frame)
-        buttons_frame.pack(fill=tk.X, pady=10)
+        buttons_frame.pack(fill=tk.X, pady=15)
         
-        ttk.Button(buttons_frame, text="Reset Password", command=self.reset_password).pack(side=tk.LEFT, padx=5)
-        ttk.Button(buttons_frame, text="Generate Password", command=self.generate_password).pack(side=tk.LEFT, padx=5)
-        ttk.Button(buttons_frame, text="Test Connection", command=self.test_ad_connection).pack(side=tk.LEFT, padx=5)
-        ttk.Button(buttons_frame, text="Settings", command=self.setup).pack(side=tk.LEFT, padx=5)
-        ttk.Button(buttons_frame, text="Exit", command=self.root.destroy).pack(side=tk.RIGHT, padx=5)
+        # Configure grid weights for even distribution
+        buttons_frame.grid_columnconfigure(0, weight=1)
+        buttons_frame.grid_columnconfigure(1, weight=1)
+        buttons_frame.grid_columnconfigure(2, weight=1)
+        buttons_frame.grid_columnconfigure(3, weight=1)
+        buttons_frame.grid_columnconfigure(4, weight=1)
+        buttons_frame.grid_columnconfigure(5, weight=1)
+        
+        # Action buttons - evenly distributed
+        ttk.Button(buttons_frame, text="🔑 Reset Password", command=self.reset_password).grid(row=0, column=0, padx=5, pady=5, sticky="ew")
+        ttk.Button(buttons_frame, text="🔓 Unlock Account", command=self.unlock_account).grid(row=0, column=1, padx=5, pady=5, sticky="ew")
+        ttk.Button(buttons_frame, text="🎲 Generate Password", command=self.generate_password).grid(row=0, column=2, padx=5, pady=5, sticky="ew")
+        ttk.Button(buttons_frame, text="🔗 Test Connection", command=self.test_ad_connection).grid(row=0, column=3, padx=5, pady=5, sticky="ew")
+        ttk.Button(buttons_frame, text="⚙️ Settings", command=self.setup).grid(row=0, column=4, padx=5, pady=5, sticky="ew")
+        ttk.Button(buttons_frame, text="❌ Exit", command=self.root.destroy).grid(row=0, column=5, padx=5, pady=5, sticky="ew")
         
         # Password entry frame
-        password_frame = ttk.LabelFrame(main_frame, text="Password")
+        password_frame = ttk.LabelFrame(main_frame, text="Password Management", padding=10, style="Card.TLabelframe")
         password_frame.pack(fill=tk.X, pady=10)
         
-        ttk.Label(password_frame, text="New Password:").grid(row=0, column=0, padx=5, pady=5, sticky="w")
+        ttk.Label(password_frame, text="New Password:", 
+                  foreground="white", 
+                  background="#2D1B69").grid(row=0, column=0, padx=5, pady=5, sticky="w")
         self.password_entry = ttk.Entry(password_frame, width=30, show="*")
         self.password_entry.grid(row=0, column=1, padx=5, pady=5)
+        self.password_entry.bind('<Return>', lambda e: self.reset_password())  # Enter key triggers password reset
         
-        ttk.Label(password_frame, text="Confirm Password:").grid(row=1, column=0, padx=5, pady=5, sticky="w")
+        ttk.Label(password_frame, text="Confirm Password:", 
+                  foreground="white", 
+                  background="#2D1B69").grid(row=1, column=0, padx=5, pady=5, sticky="w")
         self.confirm_password_entry = ttk.Entry(password_frame, width=30, show="*")
         self.confirm_password_entry.grid(row=1, column=1, padx=5, pady=5)
+        self.confirm_password_entry.bind('<Return>', lambda e: self.reset_password())  # Enter key triggers password reset
         
         # Password visibility toggle
         self.show_password = tk.BooleanVar()
         self.show_password.set(False)
         ttk.Checkbutton(password_frame, text="Show Password", 
-                       variable=self.show_password, 
-                       command=self.toggle_password_visibility).grid(row=0, column=2, padx=5, pady=5, rowspan=2)
+                        variable=self.show_password, 
+                        command=self.toggle_password_visibility).grid(row=0, column=2, padx=5, pady=5, rowspan=2)
         
-        # Status bar
+        # Configure grid weights
+        password_frame.grid_columnconfigure(1, weight=1)
+        
+        # Status bar with dark purple theme
         self.status_var = tk.StringVar()
         self.status_var.set("Ready")
-        ttk.Label(self.root, textvariable=self.status_var, relief=tk.SUNKEN, anchor=tk.W).pack(side=tk.BOTTOM, fill=tk.X)
+        status_bar = ttk.Label(self.root, textvariable=self.status_var, relief=tk.SUNKEN, anchor=tk.W,
+                              foreground="white",
+                              background="#2D1B69",
+                              font=("Segoe UI", 9))
+        status_bar.pack(side=tk.BOTTOM, fill=tk.X)
         
         # Authentication check
         self.check_authentication()
@@ -315,9 +415,6 @@ class PasswordResetTool:
             self.status_var.set(f"Resetting password for {username}...")
             self.root.update_idletasks()
             
-            # Log the reset attempt
-            logging.info(f"Password reset initiated for user {username} by {os.getlogin()}")
-            
             # Construct PowerShell command to reset password
             command = [
                 "powershell",
@@ -354,14 +451,70 @@ class PasswordResetTool:
             if "Password reset successful" in output:
                 messagebox.showinfo("Success", f"Password for {username} has been reset successfully.\nUser will be required to change password at next logon.")
                 self.status_var.set("Password reset complete")
-                logging.info(f"Password reset successful for user {username} by {os.getlogin()}")
             else:
                 raise Exception("Password reset may have failed. No success confirmation received.")
             
         except Exception as e:
             messagebox.showerror("Error", f"An error occurred while resetting the password: {str(e)}")
             self.status_var.set("Password reset failed")
-            logging.error(f"Password reset failed for user {username}: {str(e)}")
+
+    def unlock_account(self):
+        """Unlock the selected user's account"""
+        selected_items = self.tree.selection()
+        if not selected_items:
+            messagebox.showinfo("Selection Required", "Please select a user first")
+            return
+            
+        item = selected_items[0]
+        username = self.tree.item(item, "values")[0]
+        
+        # Confirm action
+        if not messagebox.askyesno("Confirm Unlock", f"Are you sure you want to unlock the account for {username}?"):
+            return
+            
+        try:
+            self.status_var.set(f"Unlocking account for {username}...")
+            self.root.update_idletasks()
+            
+            # Construct PowerShell command to unlock account
+            command = [
+                "powershell",
+                "-Command",
+                f"$securePassword = ConvertTo-SecureString -String '{self.get_plain_password()}' -AsPlainText -Force; " +
+                f"$credential = New-Object -TypeName System.Management.Automation.PSCredential -ArgumentList '{self.config.get('AD', 'domain')}\\{self.config.get('AD', 'admin_username')}', $securePassword; " +
+                f"Import-Module ActiveDirectory -ErrorAction SilentlyContinue; " +
+                f"if (-not (Get-Module ActiveDirectory)) {{ " +
+                f"    $session = New-PSSession -ComputerName '{self.config.get('AD', 'server')}' -Credential $credential; " +
+                f"    Invoke-Command -Session $session -ScriptBlock {{ " +
+                f"        param($username) " +
+                f"        Import-Module ActiveDirectory; " +
+                f"        Unlock-ADAccount -Identity $username; " +
+                f"        Write-Output 'Account unlocked successfully' " +
+                f"    }} -ArgumentList '{username}' " +
+                f"}} else {{ " +
+                f"    Unlock-ADAccount -Identity '{username}'; " +
+                f"    Write-Output 'Account unlocked successfully' " +
+                f"}}"
+            ]
+            
+            # Actually run the PowerShell command
+            result = subprocess.run(command, capture_output=True, text=True)
+            
+            if result.returncode != 0:
+                raise Exception(f"PowerShell error: {result.stderr}")
+                
+            # Check output for success message
+            output = result.stdout.strip()
+            
+            if "Account unlocked successfully" in output:
+                messagebox.showinfo("Success", f"Account for {username} has been unlocked successfully.")
+                self.status_var.set("Account unlocked")
+            else:
+                raise Exception("Account unlock may have failed. No success confirmation received.")
+            
+        except Exception as e:
+            messagebox.showerror("Error", f"An error occurred while unlocking the account: {str(e)}")
+            self.status_var.set("Account unlock failed")
 
     def get_plain_password(self):
         """Decrypt the admin password from config"""
@@ -494,7 +647,7 @@ def create_exe():
         return False
 
 def main():
-    root = tk.Tk()
+    root = tk.Tk()  # Use standard Tk instead of ThemedTk for better style control
     app = PasswordResetTool(root)
     
     # Check if config exists and is complete
@@ -516,4 +669,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-
